@@ -1,0 +1,99 @@
+
+import numpy as np
+from scipy.sparse import csr_matrix
+import matplotlib.pyplot as plt
+
+MU_FRICCION = 0.0350
+GAMMA_UNI = 0.0100
+ALPHA_VACIO = 0.9965
+ALPHA_ECOMP = 1.0 / 137.035999
+GAMMA_ROBIN = 1.5000
+BETA_POZO = 0.1700
+PHI_AUREO = (1.0 + np.sqrt(5.0)) / 2.0
+
+MU_UNIF = MU_FRICCION + ALPHA_ECOMP
+LAMBDA_LOG = float(np.log(1.0 / GAMMA_UNI))
+OMEGA_GARGANTA = ALPHA_VACIO - (LAMBDA_LOG * MU_UNIF)
+VENTANA_AUREA = 1.0 / (PHI_AUREO ** 2)
+XI_RUPTURA = float(OMEGA_GARGANTA + (BETA_POZO / 2.0) + (MU_FRICCION * 0.665))
+
+estres_lambda = np.linspace(0.05, 1.05, 180)
+escalon_1 = 35.0 / (1.0 + np.exp(-OMEGA_GARGANTA * 16.0 * (estres_lambda - 0.25)))
+escalon_2 = 38.0 / (1.0 + np.exp(-OMEGA_GARGANTA * 16.0 * (estres_lambda - VENTANA_AUREA)))
+escalon_3 = 22.0 / (1.0 + np.exp(-OMEGA_GARGANTA * 16.0 * (estres_lambda - OMEGA_GARGANTA)))
+eta_especialista = escalon_1 + escalon_2 + escalon_3
+eta_generalista = 95.0 / (1.0 + np.exp(-OMEGA_GARGANTA * 6.5 * (estres_lambda - VENTANA_AUREA)))
+confluencia_asintotica = float(abs(eta_especialista.item(-1) - eta_generalista.item(-1)))
+
+margen_estab = np.linspace(0.05, 0.85, 120)
+pendiente_gamma = 1.2 / (margen_estab ** (1.0 - BETA_POZO))
+
+flujo_q_murray = np.linspace(0.10, 1.20, 150)
+diametro_physarum_u4 = (flujo_q_murray ** (1.0 / (2.0 * GAMMA_ROBIN))) * (1.0 + MU_UNIF * np.sin(np.pi * flujo_q_murray))
+exponente_murray_u4 = float(1.0 / (2.0 * GAMMA_ROBIN))
+
+curvatura_gauss_kg = np.linspace(0.05, 1.05, 160)
+cierre_snap_dionaea = 100.0 / (1.0 + np.exp(-OMEGA_GARGANTA * 24.0 * (curvatura_gauss_kg - OMEGA_GARGANTA)))
+umbral_snap_kg = float(curvatura_gauss_kg.item(int(np.flatnonzero(cierre_snap_dionaea > 50.0).item(0))))
+
+modos_pod = np.arange(1, 13, dtype=float)
+energia_modal_octopus = 100.0 * np.exp(-GAMMA_ROBIN * (modos_pod - 1.0))
+energia_3_modos = float(np.sum(energia_modal_octopus[:3]) / np.sum(energia_modal_octopus) * 100.0)
+
+print("=" * 78)
+print("   SISTEMAS EXTREMOS Y MATERIA ACTIVA COGNITIVA (MODELO U4 - I-6.1)")
+print("=" * 78)
+print(f"1. CASCADA SIGMOIDEA Y CONFLUENCIA ISOMORFA (EXTREMÓFILOS / TAM AIR):")
+print(f"--> CONFLUENCIA ASINTÓTICA (η_iso)      : Diferencia = {confluencia_asintotica:.2f} % (Atractor universal)")
+print(f"    Exponente Pendiente-Margen (1-β)    : α_pend = {1.0 - BETA_POZO:.2f} (Especialistas vs Generalistas)")
+print("-" * 78)
+print(f"2. REDES ADAPTATIVAS CON MEMORIA (PHYSARUM POLYCEPHALUM / MICELIOS):")
+print(f"--> EXPONENTE LEY DE MURRAY GENERALIZADA: D_ij ∝ Q_ij^{exponente_murray_u4:.4f} (1 / 2γ_Robin = 1/3 exacto)")
+print("-" * 78)
+print(f"3. INESTABILIDAD ELÁSTICA ULTRARRÁPIDA (SNAP-THROUGH EN DIONAEA):")
+print(f"--> UMBRAL CRÍTICO CURVATURA (K_c)      : K_G = {umbral_snap_kg:.3f} (Invariante Garganta Ω = {OMEGA_GARGANTA:.4f})")
+print("-" * 78)
+print(f"4. COMPUTACIÓN MORFOLÓGICA INCOMPRESIBLE (OCTOPUS VULGARIS / COSSERAT):")
+print(f"--> REDUCCIÓN DIMENSIONAL (N_eff ≤ 3)   : {energia_3_modos:.1f} % de la energía en 3 modos propios")
+print("=" * 78)
+
+fig1 = plt.figure(figsize=(13.5, 4.9), dpi=300)
+
+ax1 = fig1.add_subplot(1, 2, 1)
+ax1.plot(estres_lambda, eta_especialista, '-', color='navy', lw=2.5, label='Linaje Especialista (Cascada 3 Escalones Sigmoideos)')
+ax1.plot(estres_lambda, eta_generalista, '--', color='forestgreen', lw=2.4, label='Linaje Generalista (Transición Suave en $1/\\phi^2$)')
+ax1.axvline(VENTANA_AUREA, color='darkorange', ls=':', lw=1.7, label=f'Ventana Óptima ($1/\\phi^2 = {VENTANA_AUREA:.3f}$)')
+ax1.axvline(OMEGA_GARGANTA, color='crimson', ls='--', lw=1.7, label=f'Umbral Máximo ($\\Omega_{{garganta}} = {OMEGA_GARGANTA:.4f}$)')
+ax1.set_title('A. Cascada Sigmoidea y Confluencia Isomorfa $\\eta_{iso}$ ($U_4$)')
+ax1.set_xlabel('Gradiente de Estrés Ambiental $\\Lambda$ [u.a.]'); ax1.set_ylabel('Eficiencia Ralentización Disipativa $\\eta(\\Lambda)$ [%]')
+ax1.set_ylim(0, 108); ax1.legend(fontsize=7.0, loc='lower right'); ax1.grid(True, alpha=0.3)
+
+ax2 = fig1.add_subplot(1, 2, 2)
+ax2.loglog(margen_estab, pendiente_gamma, '-', color='purple', lw=2.6, label=f'Ley Escala $\\gamma_{{i,k}} \\propto (\\Delta\\Lambda)^{{-{1.0-BETA_POZO:.2f}}}$')
+ax2.set_title('B. Acoplamiento Pendiente-Margen en Extremófilos ($U_4$)')
+ax2.set_xlabel('Margen de Estabilidad Termodinámica $\\Delta\\Lambda$ [u.a.]'); ax2.set_ylabel('Abruptidad de Bifurcación $\\gamma_{i,k}$')
+ax2.legend(fontsize=7.4, loc='upper right'); ax2.grid(True, which='both', alpha=0.3)
+
+plt.tight_layout()
+plt.savefig('fig1_cascada_sigmoidea_extremofilos_u4.png', dpi=300)
+plt.close(fig1)
+
+fig2 = plt.figure(figsize=(13.5, 4.9), dpi=300)
+
+ax2a = fig2.add_subplot(1, 2, 1)
+ax2a.plot(curvatura_gauss_kg, cierre_snap_dionaea, '-', color='crimson', lw=2.5, label='Disparo Elástico Snap-Through (Dionaea muscipula) [%]')
+ax2a.axvline(umbral_snap_kg, color='navy', ls='--', lw=1.8, label=f'Singularidad Curvatura ($K_c = {umbral_snap_kg:.3f} \\approx \\Omega$)')
+ax2a.set_title('A. Inestabilidad Elástica Snap-Through en Plantas ($U_4$)')
+ax2a.set_xlabel('Curvatura Gaussiana Osmótica $K_G(\\psi)$ [u.a.]'); ax2a.set_ylabel('Probabilidad de Cierre Ultrarrápido [%]')
+ax2a.set_ylim(0, 108); ax2a.legend(fontsize=7.2, loc='lower right'); ax2a.grid(True, alpha=0.3)
+
+ax2b = fig2.add_subplot(1, 2, 2)
+ax2b.bar(modos_pod, energia_modal_octopus, color='teal', width=0.58, alpha=0.88, label=f'Espectro Propio POD ({energia_3_modos:.1f}% en $N_{{eff}} \\leq 3$)')
+ax2b.axvline(3.5, color='darkorange', ls='--', lw=1.8, label='Variedad Lenta Invariante ($N_{eff} = 3$ Modos)')
+ax2b.set_title('B. Computación Morfológica en Hidrostatos (Octopus, $U_4$)')
+ax2b.set_xlabel('Índice del Modo Propio Ortogonal (POD)'); ax2b.set_ylabel('Energía Cinética Modal [%]')
+ax2b.set_ylim(0, 112); ax2b.legend(fontsize=7.2, loc='upper right'); ax2b.grid(True, alpha=0.3)
+
+plt.tight_layout()
+plt.savefig('fig2_physarum_dionaea_octopus_u4.png', dpi=300)
+plt.close(fig2)
